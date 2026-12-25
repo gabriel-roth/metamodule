@@ -34,6 +34,10 @@ Run these from `firmware/`.
 - When scripting your own debugger loads after a soft reset: the first bulk write through the ST-LINK AXI access port silently drops words. `firmware/flashing/flash-openocd.py` primes and verifies for this reason; do the same.
 - If the app boots and then silently resets after 10-30s with only `VCORERSTF` set, check the bench supply current limit before debugging firmware.
 
+## Measuring CPU load
+- To reduce the CPU load of a module, follow the workflow in `docs/cpu-tools.md`: `tools/cpu_tools/mm.py` installs a plugin on a MetaModule connected by USB, then benchmarks, profiles, and compares its output with the previous build.
+- Run `python3 tools/cpu_tools/test_mm.py` after changing `mm.py` or the output of the console commands in `firmware/src/core_a7/cpu_tools/`.
+
 ## Debugging Notes
 - A crashing plugin logs `[abort] <kind>: pc ... addr ... fsr ...` and fails to load instead of hanging (`firmware/system/abort_rescue.cc`). Per-core fault breadcrumbs are in `mm_abort_fault_info`.
 - Plugins load at a different address each boot. Recompute the load base from the logged pc before running `arm-none-eabi-addr2line` on a plugin's debug `.so`; a stale base gives a plausible but fictional backtrace.
