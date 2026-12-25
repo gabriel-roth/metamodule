@@ -52,18 +52,6 @@ float cpu_mhz() {
 	return (float)cycles / (float)ticks * (TimerHz / 1e6f);
 }
 
-// If the chip refuses, bench still works but can't count events
-__attribute__((noinline)) void permit_event_counting() {
-	AbortRescue rescue;
-	if (setjmp(rescue.jb) != 0) {
-		__enable_irq();
-		printf("warning: not allowed to count events\n");
-		return;
-	}
-	rescue.arm();
-	Pmu::permit_event_counting();
-}
-
 const char *signal_name(CpuToolArgs::Signal signal) {
 	using enum CpuToolArgs::Signal;
 	return signal == None ? "none" : signal == Zero ? "zero" : signal == Lfo ? "lfo" : signal == Audio ? "audio" : "poly";
@@ -396,7 +384,6 @@ bool CpuTools::bench(ModuleRunner &runner, BenchArgs const &args, uint32_t sampl
 	};
 
 	Pmu::enable_cycle_counter();
-	permit_event_counting();
 
 	// What measuring nothing costs
 	uint32_t overhead_cycles = 0xFFFFFFFF;

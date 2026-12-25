@@ -54,8 +54,10 @@ public:
 		if (c == '\r' || c == '\n') {
 			echo("\n");
 			if (CpuToolNames::equals(line_, "reboot")) {
-				// Always obeyed, even if the A7 crashed or hung while running a command
-				reboot();
+				// Always obeyed, even if the A7 crashed or hung while running a command.
+				// Not done here: this is an interrupt, and might be in the middle of a write to
+				// the flash chip. process() runs in the same loop as those writes.
+				reboot_requested_ = true;
 
 			} else if (state_ != State::Idle) {
 				echo("Busy, try again.\n");
@@ -102,6 +104,9 @@ public:
 
 	// Dispatch commands queued by put()
 	void process(uint32_t now_ms) {
+		if (reboot_requested_)
+			reboot();
+
 		switch (state_) {
 			case State::Idle:
 				break;
@@ -144,7 +149,6 @@ public:
 private:
 	// Resets the whole chip: both A7 cores, the M4, and all peripherals.
 	void reboot() {
-		reboot_requested_ = true;
 #ifdef CORE_CM4
 		__DSB();
 		RCC->MP_GRSTCSETR = RCC_MP_GRSTCSETR_MPSYSRST;
@@ -290,7 +294,7 @@ private:
 	uint32_t sent_count_{};
 	uint32_t sent_time_{};
 	uint32_t last_progress_{};
-	bool reboot_requested_ = false;
+	std::atomic<bool> reboot_requested_ = false;
 	static constexpr uint32_t CommandTimeout = 10000;
 
 	ConsoleBufferReader::Positions output_pos_{};

@@ -63,7 +63,7 @@ command except `reboot` ends with `#done ok` or `#done error`.
 | `list [Brand]` | List brands, or the modules of a brand |
 | `plugins` | Loaded plugins and the address they're at |
 | `mem` | Memory usage |
-| `reboot` | Restart. Handled by a separate processor, so it works when a plugin has crashed or hung |
+| `reboot` | Restart. Handled by a separate processor, so it works when a plugin has crashed or hung. Don't use it during a firmware update |
 
 Options of `bench`, `prof`, and `render`:
 
@@ -87,6 +87,7 @@ The patch is stopped during these three, and started again afterwards.
 - `cycles p99` and `max` show spikes. `worst_block` is the load of the slowest 64 consecutive frames: a module that does all
   its work every N frames has a much higher `worst_block` than `avg`.
 - `events` are per frame. Many `l1d_miss` or `l2_miss` point to memory access as the problem, not calculations.
+- `events unavailable` means the chip doesn't permit counting them. Cycles are still right.
 - In `cpu`, cores are 0 (audio) and 1 (audio and GUI).
 - `prof` shows a likely caller of firmware functions such as `sinf`. That's only a hint: it's taken from the link
   register, which is only reliable in functions that don't call others.

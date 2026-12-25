@@ -1,5 +1,4 @@
 #pragma once
-#include "drivers/stm32xx.h"
 #include <array>
 #include <cstdint>
 
@@ -33,27 +32,6 @@ struct Pmu {
 		asm volatile("mcr p15, 0, %0, c9, c12, 0" ::"r"(pmcr));
 		asm volatile("mcr p15, 0, %0, c9, c12, 1" ::"r"(1u << 31)); // PMCNTENSET
 		asm volatile("isb");
-	}
-
-	// Events are only counted in secure state (where we run) if the chip's debug
-	// configuration permits it. Until the next reset, permit non-invasive debug: this
-	// is what ST's TF-A does in debug builds. Doesn't touch the fuses.
-	static void permit_event_counting() {
-		constexpr uint32_t DebugEnableReg = 0x5C005014; // BSEC_DENABLE
-		constexpr uint32_t NonInvasive = (1u << 2) | (1u << 6); // NIDEN | SPNIDEN
-
-		uint32_t auth_status;
-		asm volatile("mrc p14, 0, %0, c7, c14, 6" : "=r"(auth_status)); // DBGAUTHSTATUS
-		if (((auth_status >> 6) & 0b11) == 0b11) // SNID: already permitted
-			return;
-
-		RCC->MP_APB5ENSETR = RCC_MP_APB5ENSETR_BSECEN;
-		(void)RCC->MP_APB5ENSETR;
-		__DSB();
-		auto reg = reinterpret_cast<volatile uint32_t *>(DebugEnableReg);
-		*reg = *reg | NonInvasive;
-		__DSB();
-		__ISB();
 	}
 
 	static void select_events(std::array<Event, NumCounters> const &events) {
