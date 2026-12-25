@@ -2,6 +2,7 @@
 #include "audio/audio.hh"
 #include "calibrate/calibration_data_reader.hh"
 #include "core_a7/a7_shared_memory.hh"
+#include "core_a7/cpu_tools/pmu.hh"
 #include "core_a7/static_buffers.hh"
 #include "core_intercom/semaphore_action.hh"
 #include "core_intercom/shared_memory.hh"
@@ -32,6 +33,9 @@ int main() {
 	using namespace MetaModule;
 
 	StaticBuffers::init();
+
+	// Lets plugins time themselves with PMCCNTR
+	Pmu::enable_cycle_counter();
 
 	HAL_Delay(50);
 	print_time();

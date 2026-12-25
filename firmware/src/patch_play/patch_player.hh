@@ -750,6 +750,10 @@ public:
 		return sum;
 	}
 
+	std::string_view get_module_slug(unsigned module_id) const {
+		return module_id < pd.module_slugs.size() ? std::string_view{pd.module_slugs[module_id]} : std::string_view{};
+	}
+
 	float get_module_light(uint16_t module_id, uint16_t light_id) const {
 		if (is_loaded && module_id < num_modules)
 			return modules[module_id]->get_led_brightness(light_id);

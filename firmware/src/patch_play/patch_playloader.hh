@@ -361,6 +361,15 @@ struct PatchPlayLoader {
 		player_.live_load.set_detailed(on);
 	}
 
+	// For the console's CPU tools
+	PatchPlayer &get_player() {
+		return player_;
+	}
+
+	bool did_stop_from_overrun() const {
+		return stopped_because_of_overrun_;
+	}
+
 	//
 	// Audio and user settings
 	//

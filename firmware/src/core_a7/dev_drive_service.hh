@@ -1,5 +1,6 @@
 #pragma once
 #include "console/concurrent_buffer.hh"
+#include "core_a7/cpu_tools/cpu_tools.hh"
 #include "core_intercom/shared_memory.hh"
 #include "dynload/plugin_manager.hh"
 #include "fs/dev_drive.hh"
@@ -32,6 +33,7 @@ public:
 					PatchPlayLoader &play_loader,
 					NotificationQueue &notify_queue,
 					DevDriveBlock &dev_drive_msgs,
+					CpuTools &cpu_tools,
 					std::function<void()> release_gui_plugin_objects,
 					PlayPatchFunc play_patch,
 					LoadPatchFunc load_patch)
@@ -40,6 +42,7 @@ public:
 		, play_loader_{play_loader}
 		, notify_queue_{notify_queue}
 		, dev_block{dev_drive_msgs}
+		, cpu_tools_{cpu_tools}
 		, release_gui_plugin_objects_{std::move(release_gui_plugin_objects)}
 		, play_patch_{std::move(play_patch)}
 		, load_patch_{std::move(load_patch)} {
@@ -51,6 +54,13 @@ public:
 		// An install already under way owns the drive until it finishes
 		if (installing_) {
 			process_install();
+			return;
+		}
+
+		if (cpu_tools_.is_busy()) {
+			cpu_tools_.process();
+			if (!cpu_tools_.is_busy())
+				finish_command(last_command_count_);
 			return;
 		}
 
@@ -105,7 +115,7 @@ private:
 		// An install finishes over several passes: report it when the queue is done
 		if (installing_)
 			finish_after_install_ = cmd_count;
-		else
+		else if (!cpu_tools_.is_busy())
 			finish_command(cmd_count);
 	}
 
@@ -148,6 +158,10 @@ private:
 			case DevDriveCommand::LoadPatch:
 				// A copy: the M4 may overwrite the argument while the patch loads
 				load_patch(std::string{block.argument()});
+				break;
+
+			case DevDriveCommand::CpuTool:
+				cpu_tools_.run(std::string{block.argument()});
 				break;
 
 			case DevDriveCommand::None:
@@ -387,6 +401,7 @@ private:
 	PatchPlayLoader &play_loader_;
 	NotificationQueue &notify_queue_;
 	DevDriveBlock &dev_block;
+	CpuTools &cpu_tools_;
 	std::function<void()> release_gui_plugin_objects_;
 	PlayPatchFunc play_patch_;
 	LoadPatchFunc load_patch_;

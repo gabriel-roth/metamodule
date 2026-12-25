@@ -1,6 +1,8 @@
 #include "aux_core_player.hh"
 #include "conf/hsem_conf.hh"
 #include "core_a7/a7_shared_memory.hh"
+#include "core_a7/cpu_tools/cpu_tools.hh"
+#include "core_a7/cpu_tools/pmu.hh"
 #include "core_a7/dev_drive_service.hh"
 #include "core_a7/device_settings_proxy.hh"
 #include "core_intercom/shared_memory.hh"
@@ -43,6 +45,8 @@ extern "C" void aux_core_main() {
 	UartLog::use_buffer(A7SharedMemoryS::ptrs.console_buffer);
 
 	pr_info("A7 Core 2 starting\n");
+
+	Pmu::enable_cycle_counter();
 
 	start_module_threads();
 
@@ -141,11 +145,17 @@ extern "C" void aux_core_main() {
 
 	ui.load_initial_patch();
 
+	CpuTools cpu_tools{patch_playloader,
+					   plugin_manager,
+					   *A7SharedMemoryS::ptrs.patch_mod_queue,
+					   *A7SharedMemoryS::ptrs.dev_drive_msgs};
+
 	DevDriveService dev_drive_service{dev_drive,
 									  plugin_manager,
 									  patch_playloader,
 									  ui.get_notify_queue(),
 									  *A7SharedMemoryS::ptrs.dev_drive_msgs,
+									  cpu_tools,
 									  [&ui] { ui.release_plugin_objects(); },
 									  [&ui](std::span<char> file_data, std::string_view name) {
 										  return ui.play_patch_file(file_data, name);

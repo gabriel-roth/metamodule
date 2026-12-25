@@ -122,11 +122,14 @@ add_executable(
   ${FWDIR}/src/core_intercom/shared_memory.cc
   ${FWDIR}/src/core_a7/a7_shared_memory.cc
   ${FWDIR}/src/core_a7/gettimeofday.cc
+  ${FWDIR}/src/core_a7/getentropy.cc
   ${FWDIR}/src/core_a7/async_thread_control.cc
   ${FWDIR}/src/core_a7/main.cc
   ${FWDIR}/src/core_a7/static_buffers.cc
   ${FWDIR}/src/core_a7/copro_stack_usage.cc
   ${FWDIR}/src/core_a7/aux_core_main.cc
+  ${FWDIR}/src/core_a7/cpu_tools/cpu_tools.cc
+  ${FWDIR}/src/core_a7/cpu_tools/sample_profiler.cc
   ${FWDIR}/src/core_a7/uart_log.cc
   ${FWDIR}/src/audio/audio.cc
   ${FWDIR}/src/ryml_tests/patchlist_ryml_tests.cc

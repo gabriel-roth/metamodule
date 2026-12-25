@@ -118,6 +118,35 @@ bss_loop:
     b Abort_Exception
 
 
+// Alternate vector table, used on one core while SampleProfiler runs.
+// Only the IRQ entry is different: it stores the interrupted PC and LR first.
+.balign 32
+.global mm_prof_vectors
+mm_prof_vectors:
+	b .
+	b Undef_Handler
+	b SVC_Handler
+	b PAbt_Handler
+	b DAbt_Handler
+	b .
+	b mm_prof_irq_entry
+	b FIQ_Handler
+
+mm_prof_irq_entry:
+	push {r0-r2}									// IRQ-mode stack, set up by SampleProfiler
+	ldr r0, =mm_prof_irq_frame
+	sub r1, lr, #4
+	str r1, [r0], #4
+	stmia r0, {lr}^									// ^: the SYS mode lr
+	nop
+	movw r1, #0x2014								// GICC_RPR: priority of the interrupt that is being handled
+	movt r1, #0xA002
+	ldr r1, [r1]
+	str r1, [r0, #4]
+	pop {r0-r2}
+	b IRQ_Handler
+.ltorg
+
 .global aux_core_start
 aux_core_start:
 	cpsid   if 										// Disable Interrupts
@@ -319,3 +348,11 @@ _abort_rescue_stack0_end:
 _abort_rescue_stack1_start:
 	.space 2048
 _abort_rescue_stack1_end:
+
+.global mm_prof_irq_frame
+mm_prof_irq_frame:
+	.space 16										// pc, lr, running priority
+	.space 64
+.global mm_prof_irq_stack_end
+mm_prof_irq_stack_end:
+	.space 8

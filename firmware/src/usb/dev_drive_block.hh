@@ -19,6 +19,7 @@ enum class DevDriveCommand : uint32_t {
 	Mount,	   // put the medium back
 	Status,	   // report to the console
 	LoadPatch, // open the patch file at the path in arg and play it
+	CpuTool,   // arg is a whole command line for CpuTools (see core_a7/cpu_tools)
 };
 
 // Handoff of the developer-mode USB drive between the cores.
@@ -47,11 +48,14 @@ struct DevDriveBlock {
 	// last, so a reader that sees a new count also sees the command.
 	std::atomic<uint32_t> command{0};
 	std::atomic<uint32_t> command_count{0};
-	char arg[128]{}; // null-terminated, stored before command_count like command
+	char arg[512]{}; // null-terminated, stored before command_count like command
 
 	// A7 -> M4: the command_count of the last command that has finished, including
 	// printing its output. The console waits for this before showing the next prompt.
 	std::atomic<uint32_t> command_done_count{0};
+
+	// A7 -> M4: bumped while a long command runs, so the console keeps waiting for it
+	std::atomic<uint32_t> progress_count{0};
 
 	// A7 -> M4: re-enumerate the USB device.
 	std::atomic<uint32_t> reenumerate_count{0};
@@ -68,6 +72,7 @@ struct DevDriveBlock {
 		command_count.store(0, std::memory_order_relaxed);
 		arg[0] = '\0';
 		command_done_count.store(0, std::memory_order_relaxed);
+		progress_count.store(0, std::memory_order_relaxed);
 		reenumerate_count.store(0, std::memory_order_release);
 	}
 
@@ -102,6 +107,11 @@ struct DevDriveBlock {
 	// Single writer (the A7 aux core)
 	void finish_command(uint32_t count) {
 		command_done_count.store(count, std::memory_order_release);
+	}
+
+	// Single writer (the A7 aux core): the command is still running
+	void note_progress() {
+		progress_count.store(progress_count.load(std::memory_order_relaxed) + 1, std::memory_order_release);
 	}
 
 	// Single reader (m4 core). A later command being done counts too: the other

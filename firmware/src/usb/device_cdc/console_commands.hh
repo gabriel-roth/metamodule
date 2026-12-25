@@ -3,12 +3,16 @@
 #include "console/uart_log.hh"
 #include "usb/dev_drive_block.hh"
 #include "usb/device_cdc/console_args.hh"
+#include "usb/device_cdc/cpu_tool_names.hh"
 #include "util/static_string.hh"
 #include <atomic>
 #include <cstdio>
 #include <cstring>
 #include <optional>
 #include <string_view>
+#ifdef CORE_CM4
+#include "drivers/stm32xx.h"
+#endif
 
 namespace MetaModule
 {
@@ -49,7 +53,11 @@ public:
 
 		if (c == '\r' || c == '\n') {
 			echo("\n");
-			if (state_ != State::Idle) {
+			if (CpuToolNames::equals(line_, "reboot")) {
+				// Always obeyed, even if the A7 crashed or hung while running a command
+				reboot();
+
+			} else if (state_ != State::Idle) {
 				echo("Busy, try again.\n");
 
 			} else {
@@ -78,6 +86,10 @@ public:
 			const char s[2] = {(char)c, '\0'};
 			echo(s);
 		}
+	}
+
+	bool is_reboot_requested() const {
+		return reboot_requested_;
 	}
 
 	void print_prompt() {
@@ -111,6 +123,11 @@ public:
 					output_pos_ = reader_.write_positions();
 					sent_time_ = now_ms;
 					state_ = State::WaitOutput;
+				} else if (auto progress = message_block.progress_count.load(std::memory_order_acquire);
+						   progress != last_progress_)
+				{
+					last_progress_ = progress;
+					sent_time_ = now_ms;
 				} else if (now_ms - sent_time_ > CommandTimeout) {
 					echo("Command Timed out\n");
 					finish();
@@ -125,6 +142,18 @@ public:
 	}
 
 private:
+	// Resets the whole chip: both A7 cores, the M4, and all peripherals.
+	void reboot() {
+		reboot_requested_ = true;
+#ifdef CORE_CM4
+		__DSB();
+		RCC->MP_GRSTCSETR = RCC_MP_GRSTCSETR_MPSYSRST;
+		__DSB();
+		while (true)
+			;
+#endif
+	}
+
 	void finish() {
 		fflush(stdout); // command output from printf() must go before the prompt
 		print_prompt();
@@ -203,6 +232,10 @@ private:
 				   "Put a path with spaces in quotes: load \"sdc:/My Patch.yml\"\n");
 		}
 
+		// Run by CpuTools on the A7, which parses the arguments
+		else if (CpuToolNames::is_cpu_tool(cmd))
+			return message_block.send_command(DevDriveCommand::CpuTool, line);
+
 		else if (is("COL"))
 			reader_.set_color(true);
 
@@ -227,7 +260,9 @@ private:
 			   "  load     open a patch file and play it,\n"
 			   "           e.g. load sdc:/MyPatch.yml, quote paths with spaces\n"
 			   "  col      console color on\n"
-			   "  mono     console color off (default)\n");
+			   "  mono     console color off (default)\n"
+			   "  reboot   restart the MetaModule. Works even if a plugin has crashed it\n"
+			   "  tools    list the CPU measurement commands\n");
 		if (with_dev_drive)
 			printf("  install  install any .mmplugin files on the developer drive,\n"
 				   "           play a .yml patch file if there is one, then give\n"
@@ -245,15 +280,17 @@ private:
 	}
 
 	ConsoleBufferReader &reader_;
-	StaticString<127> line_{};
+	StaticString<511> line_{};
 	bool last_was_cr_ = false;
 
 	enum class State { Idle, IssuingCommand, WaitCommandComplete, WaitOutput };
 	std::atomic<State> state_ = State::Idle;
-	StaticString<127> cmd_{};
+	StaticString<511> cmd_{};
 
 	uint32_t sent_count_{};
 	uint32_t sent_time_{};
+	uint32_t last_progress_{};
+	bool reboot_requested_ = false;
 	static constexpr uint32_t CommandTimeout = 10000;
 
 	ConsoleBufferReader::Positions output_pos_{};

@@ -90,6 +90,8 @@ public:
 		// Running totals used by rebalance trials to compare arrangements
 		block_ticks_total.fetch_add(block_ticks, std::memory_order_relaxed);
 		blocks_total.fetch_add(1, std::memory_order_relaxed);
+		if (block_ticks > max_block_ticks.load(std::memory_order_relaxed))
+			max_block_ticks.store(block_ticks, std::memory_order_relaxed);
 
 		auto core2_total = core2_module_ticks.load(std::memory_order_relaxed);
 		auto core2_cables_now = core2_cable_ticks.load(std::memory_order_relaxed);
@@ -220,6 +222,16 @@ public:
 				overruns_total.load(std::memory_order_relaxed)};
 	}
 
+	// Longest block since the last call
+	uint32_t take_max_block_ticks() {
+		return max_block_ticks.exchange(0, std::memory_order_relaxed);
+	}
+
+	// Running total for one module. Only advances while detailed() is on
+	uint32_t module_total(unsigned module_id) const {
+		return module_id < MaxModules ? module_ticks_total[module_id].load(std::memory_order_relaxed) : 0;
+	}
+
 private:
 	static constexpr unsigned NumCategories = 9;
 	static constexpr float Alpha = 0.05f;
@@ -252,6 +264,7 @@ private:
 
 	std::atomic<uint32_t> block_ticks_total{0};
 	std::atomic<uint32_t> blocks_total{0};
+	std::atomic<uint32_t> max_block_ticks{0};
 	std::atomic<uint32_t> overruns_total{0};
 
 	std::array<std::atomic<uint32_t>, MaxModules> module_ticks_total{};
