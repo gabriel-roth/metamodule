@@ -1,0 +1,92 @@
+METAMODULE CPU TOOLS FIRMWARE (cputools2): INSTRUCTIONS
+Built 25 December 2026 from gabriel-roth/metamodule, branch claude/magical-hypatia-di17lr, commit 7573851.
+
+This firmware has NOT been run on a real MetaModule yet. It is unofficial, and not supported by 4ms.
+If 4ms has released newer firmware since v2.4.3, consider rebuilding on top of it before installing,
+so you only have to install once.
+
+
+FILES
+
+metamodule-firmware-v2.4.3-cputools2-firmware-assets.zip   the firmware
+firmware-symbols-cputools2.zip                             lets the profiler name firmware functions.
+                                                           Only matches this exact firmware.
+
+SHA-256 checksums (to check a download on a Mac: shasum -a 256 FILE):
+c665d42af40d678eb9a750c9aaaa6b0092810c7b43eb5b9e59734fde3e8a1b04  metamodule-firmware-v2.4.3-cputools2-firmware-assets.zip
+f3995296e2a6e345ecfd7f41aecd110e615e6d299db03235b05e9cd7e4895dfd  firmware-symbols-cputools2.zip
+
+If you still have any cputools1 files, delete them.
+
+
+BEFORE INSTALLING
+
+1. Test recovery mode. Hold the encoder while powering on: the button should flash green.
+   Power cycle to exit. If it doesn't flash green, DON'T install this firmware.
+2. Copy your patches to an SD card or your computer.
+3. Download the official v2.4.3 firmware, so you have it if you need to go back:
+   https://github.com/4ms/metamodule/releases/tag/firmware-v2.4.3
+
+
+INSTALLING
+
+1. Unzip the firmware. Copy the whole metamodule-firmware folder to an SD card or USB drive.
+2. Put it in the MetaModule, and go to Settings > Update.
+3. Don't turn off the power until it's finished.
+4. In Preferences > USB: set USB Mode to Auto, Device Mode to MIDI, and turn on Developer Mode. Save.
+
+
+IF IT DOESN'T START
+
+1. Hold the encoder while powering on, to enter recovery mode.
+2. Load main.uimg from the OFFICIAL zip, using the USB-DFU steps here:
+   https://github.com/4ms/metamodule/blob/main/docs/user-firmware-update.md
+3. Then do a normal update with the official zip.
+
+To go back to the official firmware at any other time, just do a normal update with the official zip.
+
+
+SETTING UP THE LAPTOP
+
+1. git clone --recurse-submodules -b claude/magical-hypatia-di17lr https://github.com/gabriel-roth/metamodule
+   (or, in a clone you already have: git fetch origin, git switch claude/magical-hypatia-di17lr,
+   git submodule update --init --recursive)
+2. In your RobotBoy folder: git fetch origin, then git switch cpu-optimization
+3. Unzip firmware-symbols-cputools2.zip. It contains firmware-symbols.txt.
+4. Connect the MetaModule's USB-C jack to the laptop. Close any program that has its console open.
+
+
+CHECKING THAT IT WORKS
+
+From the metamodule folder, using any module you have in place of Brand:Module:
+
+   tools/cpu_tools/mm.py run info
+   tools/cpu_tools/mm.py bench Brand:Module
+   tools/cpu_tools/mm.py prof Brand:Module secs=2
+   tools/cpu_tools/mm.py reboot
+
+"info" should show version=firmware-v2.4.3-cputools2.
+If bench says "events unavailable", that's fine: the cycle counts are still right.
+If anything else looks wrong, give the output to Claude before going on.
+
+
+STARTING THE CPU WORK
+
+Start Claude Code on the laptop (a cloud session can't reach the MetaModule), and tell it something like:
+
+   Follow docs/cpu-tools.md in the metamodule repo to reduce the CPU use of the Robot Boy modules.
+   The source is in [path to RobotBoy], on the cpu-optimization branch. The firmware symbols are
+   in [path to firmware-symbols.txt]. First, build the branch unchanged, bench every module to
+   find the most expensive ones, and save the results as the baseline.
+
+Things it should know:
+
+- Pass the profiler the plugin's RobotBoy-debug.so (--elf) and firmware-symbols.txt (--fw-symbols).
+- Particules and Retours use random numbers that carry on from run to run. To compare two builds,
+  reinstall the plugin before each render, with no patch playing that uses Particules, Retours or Ondes.
+- Particules, Retours and Ondes process audio in blocks: look at worst_block as well as the average.
+- Possible first fix (from reading the code, not measured): Particules and Retours turn on
+  flush-to-zero once, when audio starts (src/BeadsModule.cpp). The firmware's interrupt handler
+  restores FPSCR when each audio interrupt ends, so it probably only lasts for one block.
+  bench doesn't run modules inside the audio interrupt, so test this with "mm.py run cpu 5" on a
+  patch, while a reverb tail fades out.
